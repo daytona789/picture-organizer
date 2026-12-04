@@ -1,0 +1,311 @@
+<UserControl x:Class="PictureOrganizer.App.Views.LibraryPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="500"
+             d:DesignWidth="800"
+             Foreground="{StaticResource TextPrimaryBrush}"
+             TextElement.Foreground="{StaticResource TextPrimaryBrush}">
+
+    <Grid Margin="28,24,28,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Modern Header -->
+        <Grid Grid.Row="0" Margin="0,0,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="Libraries &amp; Folders"
+                           FontSize="26"
+                           FontWeight="Bold"
+                           Foreground="{StaticResource TextPrimaryBrush}" />
+                <TextBlock Text="Your source folders are monitored strictly read-only. Original files are never modified or moved."
+                           FontSize="12"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           Margin="0,3,0,0" />
+            </StackPanel>
+
+            <!-- Live LM Studio AI Status Pill -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Background="#2210B981"
+                        BorderBrush="#6610B981"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="10,5"
+                        Margin="0,0,8,0"
+                        Visibility="{Binding IsAiConnected, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="8" Height="8" Fill="{StaticResource AccentGreenBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding AiStatusText}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{StaticResource CardBackgroundSecondaryBrush}"
+                        BorderBrush="{StaticResource CardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="10,5"
+                        Margin="0,0,8,0"
+                        Visibility="{Binding IsAiConnected, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="8" Height="8" Fill="{StaticResource TextMutedBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding AiStatusText}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <Button Content="⚡ Start AI Server"
+                        Command="{Binding StartAiServerCommand}"
+                        Visibility="{Binding IsAiConnected, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                        Style="{StaticResource ModernSecondaryButtonStyle}"
+                        Padding="10,4"
+                        Margin="0,0,6,0"
+                        ToolTip="Launch the local LM Studio server (lms.exe server start --port 1234)" />
+
+                <Button Content="↻"
+                        Command="{Binding RefreshAiStatusCommand}"
+                        Style="{StaticResource ModernSecondaryButtonStyle}"
+                        Padding="8,4"
+                        ToolTip="Re-check LM Studio server status" />
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Grid.Row="1"
+                   Text="Manage catalog roots and trigger background indexing tasks below."
+                   Foreground="{StaticResource TextSecondaryBrush}"
+                   FontSize="12"
+                   Margin="0,8,0,12" />
+
+        <ListBox Grid.Row="2"
+                 ItemsSource="{Binding Libraries}"
+                 SelectedItem="{Binding SelectedLibrary, Mode=TwoWay}"
+                 HorizontalContentAlignment="Stretch"
+                 Background="Transparent"
+                 BorderThickness="0">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Margin" Value="0,0,0,8" />
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Border x:Name="CardBorder"
+                                        Background="{StaticResource CardBackgroundBrush}"
+                                        BorderBrush="{StaticResource CardBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="10"
+                                        Padding="16,12">
+                                    <ContentPresenter />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="CardBorder" Property="Background" Value="{StaticResource CardBackgroundHoverBrush}" />
+                                        <Setter TargetName="CardBorder" Property="BorderBrush" Value="{StaticResource CardBorderHoverBrush}" />
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="CardBorder" Property="BorderBrush" Value="{StaticResource AccentPrimaryBrush}" />
+                                        <Setter TargetName="CardBorder" Property="Background" Value="{StaticResource CardBackgroundSecondaryBrush}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Folder Icon -->
+                        <Border Grid.Column="0"
+                                Width="36"
+                                Height="36"
+                                CornerRadius="8"
+                                Background="{StaticResource CardBackgroundSecondaryBrush}"
+                                Margin="0,0,14,0">
+                            <TextBlock Text="📁"
+                                       FontSize="18"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Name}"
+                                           FontWeight="Bold"
+                                           FontSize="14"
+                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                <Border Background="#33EF4444" BorderBrush="#88EF4444" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="8,0,0,0"
+                                        Visibility="{Binding ExistsOnDisk, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                    <TextBlock Text="⚠️ Folder not found on disk" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AccentRedBrush}" />
+                                </Border>
+                                <Border Background="#3310B981" BorderBrush="#8810B981" BorderThickness="1" CornerRadius="6" Padding="6,1" Margin="8,0,0,0"
+                                        Visibility="{Binding IsTakeout, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBlock Text="Google Photos Takeout" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding RootPath}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="11"
+                                       TextTrimming="CharacterEllipsis"
+                                       Margin="0,2,0,0" />
+                        </StackPanel>
+
+                        <!-- File Count Pill -->
+                        <Border Grid.Column="2"
+                                Background="{StaticResource AccentSoftBrush}"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="10,4"
+                                VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding FileCount, Mode=OneWay, StringFormat='{}{0:N0}'}"
+                                           FontWeight="Bold"
+                                           FontSize="11"
+                                           Foreground="{StaticResource AccentPrimaryBrush}" />
+                                <TextBlock Text=" photos"
+                                           FontSize="11"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- Active Job Progress Banner with Pause / Resume / Cancel -->
+        <Border Grid.Row="3"
+                Visibility="{Binding IsJobActive, Converter={StaticResource BooleanToVisibilityConverter}}"
+                Background="{StaticResource CardBackgroundBrush}"
+                BorderBrush="{StaticResource AccentPrimaryBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="16"
+                Margin="0,12,0,4">
+            <StackPanel>
+                <DockPanel LastChildFill="False" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ActiveJobTitle}" FontWeight="SemiBold" FontSize="15" Foreground="{StaticResource TextPrimaryBrush}" />
+                        <Border Background="#33F59E0B" BorderBrush="#88F59E0B" BorderThickness="1" CornerRadius="10" Padding="8,2" Margin="10,0,0,0"
+                                Visibility="{Binding IsActiveJobPaused, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="PAUSED" FontWeight="Bold" FontSize="11" Foreground="{StaticResource AccentGoldBrush}" />
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                        <Button Content="⏸ Pause"
+                                Command="{Binding PauseActiveJobCommand}"
+                                Visibility="{Binding IsActiveJobPaused, Converter={StaticResource InverseBoolToVisibilityConverter}}"
+                                Style="{StaticResource ModernSecondaryButtonStyle}"
+                                Margin="0,0,8,0"
+                                ToolTip="Pause processing to relieve processor load" />
+                        <Button Content="▶ Resume"
+                                Command="{Binding ResumeActiveJobCommand}"
+                                Visibility="{Binding IsActiveJobPaused, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                Style="{StaticResource ModernPrimaryButtonStyle}"
+                                Margin="0,0,8,0"
+                                ToolTip="Resume processing" />
+                        <Button Content="✕ Cancel"
+                                Command="{Binding CancelActiveJobCommand}"
+                                Style="{StaticResource ModernSecondaryButtonStyle}"
+                                ToolTip="Cancel the active job" />
+                    </StackPanel>
+                </DockPanel>
+
+                <ProgressBar Minimum="0"
+                             Maximum="{Binding ActiveJobTotal}"
+                             Value="{Binding ActiveJobProcessed}"
+                             Height="10"
+                             Foreground="{StaticResource AccentPrimaryBrush}"
+                             Margin="0,4,0,8" />
+
+                <DockPanel LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Left"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               FontSize="12">
+                        <Run Text="{Binding ActiveJobProcessed, Mode=OneWay}" />
+                        <Run Text="/" />
+                        <Run Text="{Binding ActiveJobTotal, Mode=OneWay}" />
+                        <Run Text="photos" />
+                        <Run Text="·" />
+                        <Run Text="{Binding ActiveJobRemaining, Mode=OneWay}" />
+                        <Run Text="left" />
+                        <Run Text="(" /><Run Text="{Binding ActiveJobPercent, Mode=OneWay}" /><Run Text="%)" />
+                    </TextBlock>
+
+                    <TextBlock DockPanel.Dock="Right"
+                               Text="{Binding ActiveJobFile}"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               MaxWidth="350" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,16,0,12">
+            <Button Content="+ Add Folder…"
+                    Command="{Binding AddLibraryCommand}"
+                    Style="{StaticResource ModernPrimaryButtonStyle}"
+                    Margin="0,0,8,0" />
+            <Button Content="Remove Library"
+                    Command="{Binding RemoveLibraryCommand}"
+                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                    Foreground="{StaticResource AccentRedBrush}"
+                    Margin="0,0,8,0"
+                    ToolTip="Removes this library from the catalog. Your photos on disk are NOT deleted." />
+            <Button Content="Relocate Folder…"
+                    Command="{Binding RelocateLibraryCommand}"
+                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                    Margin="0,0,16,0"
+                    ToolTip="Updates the folder path on disk if you moved or renamed your photos folder." />
+            <Button Content="Scan Selected"
+                    Command="{Binding ScanSelectedCommand}"
+                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                    Margin="0,0,8,0" />
+            <Button Content="Build Thumbnails"
+                    Command="{Binding GenerateThumbnailsCommand}"
+                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                    Margin="0,0,8,0"
+                    ToolTip="Extracts metadata and renders thumbnails for images that need them." />
+            <Button Content="Index Text (OCR)"
+                    Command="{Binding IndexOcrCommand}"
+                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                    Margin="0,0,8,0"
+                    ToolTip="Extracts text inside photos and indexes it for full-text search." />
+            <Button Content="✨ AI Vision Tagging"
+                    Command="{Binding IndexVisionCommand}"
+                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                    Margin="0,0,8,0"
+                    ToolTip="Runs local LM Studio vision AI in the background to suggest tags and captions." />
+        </StackPanel>
+
+        <StackPanel Grid.Row="5">
+            <TextBlock Text="{Binding StatusMessage}"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       FontSize="13"
+                       Margin="0,6,0,0"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+    </Grid>
+
+</UserControl>

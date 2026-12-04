@@ -1,0 +1,902 @@
+<UserControl x:Class="PictureOrganizer.App.Views.GalleryPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="600"
+             d:DesignWidth="900"
+             Foreground="{StaticResource TextPrimaryBrush}"
+             TextElement.Foreground="{StaticResource TextPrimaryBrush}">
+
+    <UserControl.InputBindings>
+        <KeyBinding Key="A" Modifiers="Control" Command="{Binding SelectAllCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding ClearSelectionCommand}" />
+    </UserControl.InputBindings>
+
+    <Grid Margin="28,24,28,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Modern Header -->
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="Gallery"
+                           FontSize="26"
+                           FontWeight="Bold"
+                           Foreground="{StaticResource TextPrimaryBrush}" />
+                <TextBlock Text="Browse, rate, and curate your personal photo collection"
+                           FontSize="12"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           Margin="0,4,0,0" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Modern Filter / Action Toolbar -->
+        <Border Grid.Row="1"
+                Background="{StaticResource CardBackgroundBrush}"
+                BorderBrush="{StaticResource CardBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="14,8"
+                Margin="0,0,0,16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Library:"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,10,0" />
+                    <ComboBox ItemsSource="{Binding Libraries}"
+                              SelectedItem="{Binding SelectedLibrary, Mode=TwoWay}"
+                              DisplayMemberPath="Name"
+                              MinWidth="220"
+                              VerticalAlignment="Center" />
+                </StackPanel>
+
+                <TextBlock Grid.Column="1"
+                           Text="{Binding StatusMessage}"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           VerticalAlignment="Center"
+                           Margin="16,0,0,0"
+                           TextTrimming="CharacterEllipsis"
+                           FontSize="12" />
+
+                <Button Grid.Column="2"
+                        Content="⟳ Refresh"
+                        Command="{Binding RefreshCommand}"
+                        Style="{StaticResource ModernSecondaryButtonStyle}"
+                        MinWidth="90" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!--  Virtualized gallery: outer ListBox virtualizes rows; each row lays out tiles horizontally.  -->
+            <ListBox x:Name="GalleryList"
+                     Grid.Column="0"
+                     ItemsSource="{Binding Rows}"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     ItemContainerStyle="{StaticResource RowVirtualizingListBoxItemStyle}"
+                     SizeChanged="OnGalleryListSizeChanged"
+                     ScrollViewer.ScrollChanged="OnGalleryListScrollChanged">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <ItemsControl ItemsSource="{Binding Tiles}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource GalleryTileButtonStyle}"
+                                            Command="{Binding DataContext.SelectTileCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}"
+                                            CommandParameter="{Binding}">
+                                        <Button.InputBindings>
+                                            <MouseBinding MouseAction="LeftDoubleClick"
+                                                          Command="{Binding DataContext.PlayVideoTileCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                                          CommandParameter="{Binding}" />
+                                        </Button.InputBindings>
+                                        <Grid Width="172"
+                                              Height="196">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+
+                                            <!--  Thumbnail or placeholder.  -->
+                                            <Grid Grid.Row="0">
+                                                <Image Source="{Binding GridThumbnailPath, Converter={StaticResource ImagePathToBitmapConverter}}"
+                                                       Stretch="Uniform"
+                                                       MaxHeight="160"
+                                                       Margin="6,6,6,0" />
+                                                <TextBlock Text="🖼"
+                                                           FontSize="36"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"
+                                                           Visibility="{Binding HasThumbnail, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
+
+                                                <!-- Selection circle checkmark badge (top-left) -->
+                                                <Button Width="24"
+                                                        Height="24"
+                                                        HorizontalAlignment="Left"
+                                                        VerticalAlignment="Top"
+                                                        Margin="10,10,0,0"
+                                                        Focusable="False"
+                                                        Command="{Binding DataContext.ToggleTileSelectionCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip="Toggle selection">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button">
+                                                            <Setter Property="Background" Value="#80000000" />
+                                                            <Setter Property="BorderBrush" Value="#AAFFFFFF" />
+                                                            <Setter Property="BorderThickness" Value="1.5" />
+                                                            <Setter Property="Cursor" Value="Hand" />
+                                                            <Setter Property="Template">
+                                                                <Setter.Value>
+                                                                    <ControlTemplate TargetType="Button">
+                                                                        <Border Background="{TemplateBinding Background}"
+                                                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                                                CornerRadius="12">
+                                                                            <TextBlock x:Name="CheckMark"
+                                                                                       Text="✓"
+                                                                                       FontSize="12"
+                                                                                       FontWeight="Bold"
+                                                                                       Foreground="#FFFFFF"
+                                                                                       HorizontalAlignment="Center"
+                                                                                       VerticalAlignment="Center"
+                                                                                       Visibility="Collapsed" />
+                                                                        </Border>
+                                                                        <ControlTemplate.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                                <Setter Property="Background" Value="{StaticResource AccentPrimaryBrush}" />
+                                                                                <Setter Property="BorderBrush" Value="{StaticResource AccentPrimaryBrush}" />
+                                                                                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible" />
+                                                                            </DataTrigger>
+                                                                        </ControlTemplate.Triggers>
+                                                                    </ControlTemplate>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+
+                                                <!-- Video duration badge -->
+                                                <Border Background="#CC000000"
+                                                        CornerRadius="3"
+                                                        Padding="4,2"
+                                                        Margin="0,0,10,4"
+                                                        HorizontalAlignment="Right"
+                                                        VerticalAlignment="Bottom"
+                                                        Visibility="{Binding IsVideo, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="▶ " FontSize="8" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding DurationText}" FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </Grid>
+
+                                            <TextBlock Grid.Row="1"
+                                                       Text="{Binding FileName}"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       FontSize="11"
+                                                       Margin="6"
+                                                       ToolTip="{Binding FileName}" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!--  Details panel for the selected picture.  -->
+            <Border Grid.Column="1"
+                    Width="310"
+                    Margin="12,0,0,0"
+                    CornerRadius="10"
+                    Background="{StaticResource CardBackgroundBrush}"
+                    BorderBrush="{StaticResource CardBorderBrush}"
+                    BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Details}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="14">
+                        <Border CornerRadius="8"
+                                Background="{StaticResource CardBackgroundSecondaryBrush}"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="1"
+                                ClipToBounds="True"
+                                MaxHeight="260">
+                            <Grid>
+                                <Image Source="{Binding Details.PreviewPath, Converter={StaticResource ImagePathToBitmapConverter}}"
+                                       Stretch="Uniform"
+                                       MaxHeight="260" />
+                                <TextBlock Text="Preview not generated yet"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Foreground="{StaticResource TextMutedBrush}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Details.PreviewPath}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <!-- Play button overlay on video preview -->
+                                <Button Command="{Binding Details.PlayVideoCommand}"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Width="56"
+                                        Height="56"
+                                        Background="#B3000000"
+                                        BorderBrush="#44FFFFFF"
+                                        BorderThickness="1.5"
+                                        Cursor="Hand"
+                                        ToolTip="Play Video"
+                                        Visibility="{Binding Details.IsVideo, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}"
+                                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                                    CornerRadius="28">
+                                                <TextBlock Text="▶"
+                                                           Foreground="White"
+                                                           FontSize="22"
+                                                           Margin="4,0,0,0"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <!-- Play video button in Details panel -->
+                        <Button Content="▶  Play Video"
+                                Command="{Binding Details.PlayVideoCommand}"
+                                Margin="0,10,0,0"
+                                Padding="12,8"
+                                FontWeight="SemiBold"
+                                Background="{StaticResource AccentPrimaryBrush}"
+                                Foreground="White"
+                                HorizontalAlignment="Stretch"
+                                Visibility="{Binding Details.IsVideo, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                        <TextBlock Text="{Binding Details.FileName}"
+                                   FontWeight="SemiBold"
+                                   FontSize="14"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Margin="0,10,0,0"
+                                   TextWrapping="Wrap" />
+
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding Details.Entry.Rating, Converter={StaticResource RatingToStarsConverter}}"
+                                       Foreground="{StaticResource AccentGoldBrush}"
+                                       VerticalAlignment="Center" />
+                            <ToggleButton Grid.Column="1"
+                                          Command="{Binding ToggleFavoriteCommand}"
+                                          IsChecked="{Binding Details.Entry.IsFavorite, Mode=OneWay}"
+                                          Content="♥"
+                                          FontSize="16"
+                                          MinWidth="36"
+                                          ToolTip="Toggle favorite" />
+                        </Grid>
+
+                        <ComboBox MinWidth="120"
+                                  Margin="0,8,0,0"
+                                  HorizontalAlignment="Left"
+                                  SelectedValue="{Binding RatingChoice, Mode=TwoWay}">
+                            <ComboBoxItem Content="Set rating…" IsEnabled="False" />
+                            <ComboBoxItem Content="Clear rating" Tag="-1" />
+                            <ComboBoxItem Content="★ 1" Tag="1" />
+                            <ComboBoxItem Content="★★ 2" Tag="2" />
+                            <ComboBoxItem Content="★★★ 3" Tag="3" />
+                            <ComboBoxItem Content="★★★★ 4" Tag="4" />
+                            <ComboBoxItem Content="★★★★★ 5" Tag="5" />
+                        </ComboBox>
+
+                        <TextBlock Text="{Binding Details.Camera}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding Details.DateTaken}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding Details.Dimensions}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding Details.Duration, StringFormat='Duration: {0}'}"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Margin="0,4,0,0"
+                                   Visibility="{Binding Details.IsVideo, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <TextBlock Text="{Binding Details.Gps}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding Details.PlaceName}"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource AccentPrimaryBrush}"
+                                   Margin="0,2,0,0"
+                                   TextWrapping="Wrap"
+                                   Visibility="{Binding Details.HasGps, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <TextBlock Text="{Binding Details.Folder}"
+                                   Margin="0,4,0,0"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   TextWrapping="Wrap" FontSize="11" />
+
+                        <TextBlock Text="Tags"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Margin="0,12,0,4" />
+                        <ItemsControl ItemsSource="{Binding Details.Tags}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource AccentSoftBrush}"
+                                            BorderBrush="{StaticResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="10"
+                                            Margin="0,0,6,6"
+                                            Padding="8,3">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}"
+                                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                                       VerticalAlignment="Center" />
+                                            <Button Content="✕"
+                                                    Command="{Binding DataContext.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Foreground="{StaticResource TextSecondaryBrush}"
+                                                    Margin="6,0,0,0"
+                                                    Padding="2,0"
+                                                    BorderThickness="0"
+                                                    Background="Transparent"
+                                                    Cursor="Hand" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBox x:Name="TagInputBox"
+                                 Text="{Binding NewTagName, UpdateSourceTrigger=PropertyChanged}"
+                                 KeyDown="OnTagInputKeyDown"
+                                 Margin="0,4,0,0"
+                                 ToolTip="Type a tag name; Enter adds it (created if new)" />
+
+                        <!--  AI suggestions (ADR 0019): advisory only until accepted.  -->
+                        <TextBlock Text="AI suggestions"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Margin="0,12,0,4"
+                                   ToolTip="Optional local AI (LM Studio). Suggestions are advisory — nothing is applied until you accept it." />
+
+                        <Button Content="Describe with AI"
+                                Command="{Binding DescribeWithAiCommand}"
+                                Style="{StaticResource ModernSecondaryButtonStyle}"
+                                MinWidth="120"
+                                HorizontalAlignment="Left"
+                                ToolTip="Ask the local vision model for a caption and tag suggestions" />
+
+                        <!--  Model picker: visible whenever the local server reported models.  -->
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="0,6,0,0">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding AvailableAiModels.Count}" Value="0">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <TextBlock Text="Model:"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"
+                                       FontSize="11"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                            <ComboBox MinWidth="170"
+                                      ItemsSource="{Binding AvailableAiModels}"
+                                      SelectedItem="{Binding SelectedAiModel, Mode=TwoWay}"
+                                      ToolTip="Models loaded in your local AI server" />
+                            <Button Content="Use"
+                                    Command="{Binding ApplyAiModelCommand}"
+                                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                                    Margin="6,0,0,0"
+                                    Padding="10,2"
+                                    ToolTip="Select this model (saved to vision.json), then describe" />
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding AiGuidance}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0"
+                                   FontSize="11"
+                                   Foreground="{StaticResource TextSecondaryBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding AiGuidance}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <ProgressBar IsIndeterminate="True"
+                                     Height="4"
+                                     Margin="0,6,0,0"
+                                     Visibility="{Binding IsDescribingAi, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                        <TextBlock Text="{Binding AiCaption}"
+                                   FontStyle="Italic"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding AiCaption}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="0,4,0,4"
+                                    Visibility="{Binding HasPendingAiSuggestions, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Button Content="✓ Accept all"
+                                    Command="{Binding AcceptAllSuggestionsCommand}"
+                                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                                    Padding="8,3"
+                                    Margin="0,0,6,0"
+                                    FontSize="11"
+                                    ToolTip="Accept all pending AI suggestions for this photo" />
+                            <Button Content="✕ Dismiss all"
+                                    Command="{Binding RejectAllSuggestionsCommand}"
+                                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                                    Padding="8,3"
+                                    FontSize="11"
+                                    ToolTip="Dismiss all pending AI suggestions for this photo" />
+                        </StackPanel>
+
+                        <ItemsControl ItemsSource="{Binding AiSuggestions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal"
+                                                Margin="0,2,0,0">
+                                        <Button Content="✓"
+                                                Command="{Binding DataContext.AcceptSuggestionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Foreground="{StaticResource AccentGreenBrush}"
+                                                Padding="4,0"
+                                                BorderThickness="0"
+                                                Background="Transparent"
+                                                Cursor="Hand"
+                                                Visibility="{Binding IsPending, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                ToolTip="Accept: adds this tag to the picture" />
+                                        <Button Content="✕"
+                                                Command="{Binding DataContext.RejectSuggestionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Foreground="{StaticResource TextSecondaryBrush}"
+                                                Padding="4,0"
+                                                Margin="2,0,0,0"
+                                                BorderThickness="0"
+                                                Background="Transparent"
+                                                Cursor="Hand"
+                                                Visibility="{Binding IsPending, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                ToolTip="Dismiss this suggestion" />
+                                        <TextBlock Text="{Binding Content}"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="4,0,0,0" />
+                                        <TextBlock Text="{Binding StatusText}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="6,0,0,0"
+                                                   FontSize="11"
+                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!--  People & Faces (ADR 0022)  -->
+                        <TextBlock Text="People in photo"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Margin="0,12,0,4"
+                                   ToolTip="Recognized faces in this photo. Assign or change who appears in this picture." />
+
+                        <Button Content="Find faces in photo"
+                                Command="{Binding DetectFacesCommand}"
+                                Style="{StaticResource ModernSecondaryButtonStyle}"
+                                MinWidth="130"
+                                HorizontalAlignment="Left"
+                                ToolTip="Run local face detection on this photo" />
+
+                        <ProgressBar IsIndeterminate="True"
+                                     Height="4"
+                                     Margin="0,6,0,0"
+                                     Visibility="{Binding IsDetectingFaces, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                        <TextBlock Text="{Binding FaceGuidance}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0"
+                                   FontSize="11"
+                                   Foreground="{StaticResource TextSecondaryBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding FaceGuidance}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <ItemsControl ItemsSource="{Binding DetectedFaces}" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource CardBackgroundSecondaryBrush}"
+                                            BorderBrush="{StaticResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="6"
+                                            Margin="0,0,0,6"
+                                            Padding="8,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- Cropped Face Portrait Avatar -->
+                                            <Grid Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                <Border Width="48"
+                                                        Height="48"
+                                                        CornerRadius="6"
+                                                        ClipToBounds="True"
+                                                        Background="{StaticResource CardBackgroundBrush}">
+                                                    <Grid>
+                                                        <Image Source="{Binding ThumbnailPath, Converter={StaticResource ImagePathToBitmapConverter}}"
+                                                               Stretch="UniformToFill"
+                                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                                        <TextBlock Text="👤"
+                                                                   FontSize="20"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"
+                                                                   Visibility="{Binding HasThumbnail, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
+                                                    </Grid>
+                                                </Border>
+                                                <!-- Position / Face # Badge Overlay -->
+                                                <Border Background="{StaticResource CardBackgroundBrush}"
+                                                        CornerRadius="4"
+                                                        Padding="3,1"
+                                                        HorizontalAlignment="Left"
+                                                        VerticalAlignment="Top"
+                                                        Margin="-3,-3,0,0">
+                                                    <TextBlock Text="{Binding FaceBadgeText}"
+                                                               FontSize="9"
+                                                               FontWeight="Bold"
+                                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                                </Border>
+                                            </Grid>
+
+                                            <!-- Person info & Assignment ComboBox -->
+                                            <StackPanel Grid.Column="1" Orientation="Vertical" VerticalAlignment="Center">
+                                                <DockPanel LastChildFill="True">
+                                                    <TextBlock Text="{Binding SubtitleText}"
+                                                               DockPanel.Dock="Right"
+                                                               FontSize="10"
+                                                               Foreground="{StaticResource TextMutedBrush}"
+                                                               VerticalAlignment="Center"
+                                                               Margin="4,0,0,0" />
+                                                    <TextBlock Text="{Binding DisplayName}"
+                                                               FontWeight="SemiBold"
+                                                               FontSize="12"
+                                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               VerticalAlignment="Center" />
+                                                </DockPanel>
+                                                <TextBlock Text="Assign to person:"
+                                                           FontSize="10"
+                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Margin="0,2,0,0" />
+                                                <ComboBox ItemsSource="{Binding DataContext.AvailablePeople, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                          DisplayMemberPath="Name"
+                                                          SelectedValuePath="Id"
+                                                          SelectedValue="{Binding PersonId, Mode=OneWay}"
+                                                          SelectionChanged="OnFacePersonSelectionChanged"
+                                                          MinWidth="120"
+                                                          Margin="0,2,0,0" />
+                                            </StackPanel>
+
+                                            <!-- Remove Face Button -->
+                                            <Button Grid.Column="2"
+                                                    Content="✕"
+                                                    Command="{Binding DataContext.RemoveFaceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Foreground="{StaticResource TextSecondaryBrush}"
+                                                    VerticalAlignment="Top"
+                                                    Margin="6,0,0,0"
+                                                    Padding="4,2"
+                                                    BorderThickness="0"
+                                                    Background="Transparent"
+                                                    Cursor="Hand"
+                                                    ToolTip="Remove face detection" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!--  Text in photo (OCR) (ADR 0024)  -->
+                        <TextBlock Text="Text in photo (OCR)"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Margin="0,12,0,4"
+                                   ToolTip="Printed and scene text recognized in this photo." />
+
+                        <Button Content="Extract text from photo"
+                                Command="{Binding ExtractOcrCommand}"
+                                Style="{StaticResource ModernSecondaryButtonStyle}"
+                                MinWidth="150"
+                                HorizontalAlignment="Left"
+                                ToolTip="Run local OCR extraction on this photo" />
+
+                        <ProgressBar IsIndeterminate="True"
+                                     Height="4"
+                                     Margin="0,6,0,0"
+                                     Visibility="{Binding IsExtractingOcr, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                        <TextBlock Text="{Binding OcrGuidance}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0"
+                                   FontSize="11"
+                                   Foreground="{StaticResource TextSecondaryBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding OcrGuidance}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <TextBox Text="{Binding ExtractedOcrText, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 TextWrapping="Wrap"
+                                 MaxHeight="120"
+                                 VerticalScrollBarVisibility="Auto"
+                                 Margin="0,6,0,0"
+                                 FontSize="11">
+                            <TextBox.Style>
+                                <Style TargetType="TextBox">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ExtractedOcrText}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding ExtractedOcrText}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBox.Style>
+                        </TextBox>
+
+                        <TextBlock Text="Add to album"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Margin="0,12,0,4" />
+                        <ComboBox x:Name="AlbumPicker"
+                                  ItemsSource="{Binding AvailableAlbums}"
+                                  DisplayMemberPath="Name"
+                                  MinWidth="160"
+                                  HorizontalAlignment="Left"
+                                  SelectionChanged="OnAlbumPicked"
+                                  ToolTip="Select an album to add this photo to it" />
+
+                        <Button Content="Close"
+                                Command="{Binding CloseDetailsCommand}"
+                                Style="{StaticResource ModernSecondaryButtonStyle}"
+                                Margin="0,12,0,0"
+                                MinWidth="80"
+                                HorizontalAlignment="Left" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- Floating batch action bar (visible when 1+ photos are selected) -->
+            <Border Grid.Column="0"
+                    Grid.ColumnSpan="2"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,0,24"
+                    Background="#EE1A1C22"
+                    BorderBrush="{StaticResource AccentPrimaryBrush}"
+                    BorderThickness="1.5"
+                    CornerRadius="24"
+                    Padding="16,8"
+                    Visibility="{Binding IsMultiSelectActive, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="20"
+                                      Opacity="0.4"
+                                      ShadowDepth="4"
+                                      Direction="270"
+                                      Color="#000000" />
+                </Border.Effect>
+                <StackPanel Orientation="Vertical">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SelectedCount, StringFormat='{}{0} selected'}"
+                                   FontWeight="Bold"
+                                   FontSize="13"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="4,0,16,0"
+                                   Visibility="{Binding IsBatchIdle, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                        <!-- Progress: indeterminate during the atomic write, per-photo during the refresh. -->
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="4,0,16,0"
+                                    Visibility="{Binding IsBatchRunning, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <ProgressBar Width="110"
+                                         Height="6"
+                                         Margin="0,0,10,0"
+                                         VerticalAlignment="Center"
+                                         Minimum="0"
+                                         Maximum="{Binding BatchTotal}"
+                                         Value="{Binding BatchProcessed, Mode=OneWay}"
+                                         IsIndeterminate="{Binding IsBatchWritePhase}"
+                                         Foreground="{StaticResource AccentPrimaryBrush}"
+                                         Background="#33FFFFFF"
+                                         BorderThickness="0" />
+                            <TextBlock Text="{Binding BatchProgressText}"
+                                       FontSize="12"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <!-- Disabled while a batch runs so two batch operations cannot overlap. -->
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                    IsEnabled="{Binding IsBatchIdle}">
+                            <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}"
+                                       Margin="0,2,12,2" />
+
+                            <!-- Favorite -->
+                            <Button Content="★ Favorite"
+                                    Command="{Binding BatchToggleFavoriteCommand}"
+                                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                                    Padding="10,4"
+                                    Margin="0,0,8,0"
+                                    ToolTip="Toggle favorite status for selected pictures" />
+
+                            <!-- Rating -->
+                            <ComboBox SelectedValue="{Binding BatchRatingChoice, Mode=TwoWay}"
+                                      SelectedValuePath="Tag"
+                                      MinWidth="100"
+                                      Margin="0,0,8,0"
+                                      VerticalAlignment="Center"
+                                      ToolTip="Set rating for selected pictures">
+                                <ComboBoxItem Content="Rate..." IsSelected="True" Tag="{x:Null}" />
+                                <ComboBoxItem Content="★ 1" Tag="1" />
+                                <ComboBoxItem Content="★★ 2" Tag="2" />
+                                <ComboBoxItem Content="★★★ 3" Tag="3" />
+                                <ComboBoxItem Content="★★★★ 4" Tag="4" />
+                                <ComboBoxItem Content="★★★★★ 5" Tag="5" />
+                                <ComboBoxItem Content="Clear rating" Tag="-1" />
+                            </ComboBox>
+
+                            <!-- Tag Input & Add -->
+                            <TextBox Text="{Binding BatchTagName, UpdateSourceTrigger=PropertyChanged}"
+                                     KeyDown="OnBatchTagInputKeyDown"
+                                     MinWidth="100"
+                                     Margin="0,0,4,0"
+                                     Padding="6,3"
+                                     VerticalAlignment="Center"
+                                     ToolTip="Type tag name and press Enter or click Tag" />
+                            <Button Content="Tag"
+                                    Command="{Binding BatchAddTagCommand}"
+                                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                                    Padding="8,4"
+                                    Margin="0,0,8,0" />
+
+                            <!-- Add to Album -->
+                            <ComboBox ItemsSource="{Binding AvailableAlbums}"
+                                      DisplayMemberPath="Name"
+                                      MinWidth="120"
+                                      Margin="0,0,12,0"
+                                      VerticalAlignment="Center"
+                                      SelectionChanged="OnBatchAlbumPicked"
+                                      ToolTip="Add selected pictures to an album" />
+
+                            <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}"
+                                       Margin="0,2,12,2" />
+
+                            <!-- Clear selection -->
+                            <Button Content="✕ Clear"
+                                    Command="{Binding ClearSelectionCommand}"
+                                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                                    Padding="10,4"
+                                    ToolTip="Clear selection (Esc)" />
+                        </StackPanel>
+
+                        <!-- Cancel the running batch -->
+                        <Button Content="Cancel batch"
+                                Command="{Binding CancelBatchCommand}"
+                                Style="{StaticResource ModernSecondaryButtonStyle}"
+                                Padding="10,4"
+                                Margin="8,0,0,0"
+                                Visibility="{Binding IsBatchRunning, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                ToolTip="Stop the running batch. Photos stay unchanged unless the change was already committed." />
+                    </StackPanel>
+
+                    <!-- Per-photo outcome: which ones were skipped or could not be refreshed. -->
+                    <TextBlock Text="{Binding BatchOutcomeText}"
+                               Visibility="{Binding HasBatchOutcome, Converter={StaticResource BooleanToVisibilityConverter}}"
+                               FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               HorizontalAlignment="Center"
+                               TextWrapping="Wrap"
+                               MaxWidth="1000"
+                               Margin="0,6,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

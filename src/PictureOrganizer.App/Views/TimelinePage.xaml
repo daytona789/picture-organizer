@@ -1,0 +1,229 @@
+<UserControl x:Class="PictureOrganizer.App.Views.TimelinePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:PictureOrganizer.App.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="600"
+             d:DesignWidth="900"
+             Foreground="{StaticResource TextPrimaryBrush}"
+             TextElement.Foreground="{StaticResource TextPrimaryBrush}">
+
+    <UserControl.Resources>
+        <!--  Implicit templates keep the virtualized list polymorphic over row types.  -->
+        <DataTemplate DataType="{x:Type vm:TimelineRow+Header}">
+            <TextBlock Text="{Binding Title}"
+                       FontSize="18"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource TextPrimaryBrush}"
+                       Margin="4,20,0,8" />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TimelineRow+Tiles}">
+            <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource GalleryTileButtonStyle}"
+                                Command="{Binding DataContext.SelectTileCommand, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}"
+                                CommandParameter="{Binding}">
+                            <Button.InputBindings>
+                                <MouseBinding MouseAction="LeftDoubleClick"
+                                              Command="{Binding DataContext.PlayVideoTileCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                              CommandParameter="{Binding}" />
+                            </Button.InputBindings>
+                            <Grid Width="172"
+                                  Height="150">
+                                <Image Source="{Binding GridThumbnailPath, Converter={StaticResource ImagePathToBitmapConverter}}"
+                                       Stretch="Uniform"
+                                       MaxHeight="140"
+                                       Margin="5" />
+                                <TextBlock Text="🖼"
+                                           FontSize="28"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Visibility="{Binding HasThumbnail, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
+                                <Border Background="#CC000000"
+                                        CornerRadius="3"
+                                        Padding="4,2"
+                                        Margin="0,0,8,4"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom"
+                                        Visibility="{Binding IsVideo, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="▶ " FontSize="8" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding DurationText}" FontSize="10" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="24,24,24,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+            <TextBlock Text="{Binding DisplayName}"
+                       FontSize="26"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="Chronological view of your photo collection grouped by capture date"
+                       FontSize="13"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Margin="0,4,0,0" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <ComboBox Grid.Column="0"
+                      ItemsSource="{Binding Libraries}"
+                      SelectedItem="{Binding SelectedLibrary, Mode=TwoWay}"
+                      DisplayMemberPath="Name"
+                      MinWidth="220"
+                      VerticalAlignment="Center" />
+
+            <TextBlock Grid.Column="1"
+                       Text="{Binding StatusMessage}"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       VerticalAlignment="Center"
+                       Margin="12,0,0,0"
+                       TextTrimming="CharacterEllipsis" />
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Button Content="📅 Fix Dates from Filenames"
+                        Command="{Binding FixDatesFromFilenamesCommand}"
+                        Style="{StaticResource ModernSecondaryButtonStyle}"
+                        Margin="0,0,8,0"
+                        ToolTip="Extract capture dates from filenames (e.g. IMG_20220815_..., PXL_..., Screenshots) for photos that defaulted to download timestamps." />
+                <Button Content="Refresh"
+                        Command="{Binding RefreshCommand}"
+                        Style="{StaticResource ModernSecondaryButtonStyle}"
+                        MinWidth="90" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <ListBox x:Name="TimelineList"
+                     Grid.Column="0"
+                     ItemsSource="{Binding Rows}"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     ItemContainerStyle="{StaticResource RowVirtualizingListBoxItemStyle}"
+                     SizeChanged="OnTimelineSizeChanged"
+                     ScrollViewer.ScrollChanged="OnTimelineScrollChanged">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+            </ListBox>
+
+            <Border Grid.Column="1"
+                    Width="300"
+                    Margin="12,0,0,0">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource ModernCardBorderStyle}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Details}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="4">
+                        <Border CornerRadius="8" ClipToBounds="True" Background="#0A0B0E" Margin="0,0,0,12">
+                            <Grid>
+                                <Image Source="{Binding Details.PreviewPath, Converter={StaticResource ImagePathToBitmapConverter}}"
+                                       Stretch="Uniform"
+                                       MaxHeight="260" />
+                                <!-- Play button overlay on video preview -->
+                                <Button Command="{Binding Details.PlayVideoCommand}"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Width="56"
+                                        Height="56"
+                                        Background="#B3000000"
+                                        BorderBrush="#44FFFFFF"
+                                        BorderThickness="1.5"
+                                        Cursor="Hand"
+                                        ToolTip="Play Video"
+                                        Visibility="{Binding Details.IsVideo, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border Background="{TemplateBinding Background}"
+                                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                                    CornerRadius="28">
+                                                <TextBlock Text="▶"
+                                                           Foreground="White"
+                                                           FontSize="22"
+                                                           Margin="4,0,0,0"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <!-- Play video button in Details panel -->
+                        <Button Content="▶  Play Video"
+                                Command="{Binding Details.PlayVideoCommand}"
+                                Margin="0,0,0,10"
+                                Padding="12,8"
+                                FontWeight="SemiBold"
+                                Background="{StaticResource AccentPrimaryBrush}"
+                                Foreground="White"
+                                HorizontalAlignment="Stretch"
+                                Visibility="{Binding Details.IsVideo, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <TextBlock Text="{Binding Details.FileName}"
+                                   FontWeight="SemiBold"
+                                   FontSize="15"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Details.DateTaken}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding Details.Camera}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding Details.Dimensions}" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding Details.Folder}"
+                                   Margin="0,4,0,0"
+                                   Foreground="{StaticResource TextMutedBrush}"
+                                   TextWrapping="Wrap"
+                                   FontSize="11" />
+                        <Button Content="Close"
+                                Command="{Binding CloseDetailsCommand}"
+                                Style="{StaticResource ModernSecondaryButtonStyle}"
+                                Margin="0,16,0,0"
+                                MinWidth="80"
+                                HorizontalAlignment="Left" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

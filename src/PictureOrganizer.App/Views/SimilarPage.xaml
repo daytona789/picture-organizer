@@ -1,0 +1,151 @@
+<UserControl x:Class="PictureOrganizer.App.Views.SimilarPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="600"
+             d:DesignWidth="900"
+             Foreground="{StaticResource TextPrimaryBrush}"
+             TextElement.Foreground="{StaticResource TextPrimaryBrush}">
+
+    <Grid Margin="24,24,24,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+            <TextBlock Text="{Binding DisplayName}"
+                       FontSize="26"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="Group visually similar and burst shot photos using perceptual hashing"
+                       FontSize="13"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Margin="0,4,0,0" />
+        </StackPanel>
+
+        <!--  Toolbar.  -->
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <ComboBox Grid.Column="0"
+                      ItemsSource="{Binding Libraries}"
+                      SelectedItem="{Binding SelectedLibrary, Mode=TwoWay}"
+                      DisplayMemberPath="Name"
+                      MinWidth="220"
+                      VerticalAlignment="Center" />
+
+            <ComboBox Grid.Column="1"
+                      ItemsSource="{Binding ThresholdChoices}"
+                      SelectedItem="{Binding SelectedThreshold, Mode=TwoWay}"
+                      MinWidth="170"
+                      VerticalAlignment="Center"
+                      Margin="12,0,0,0"
+                      ToolTipService.ToolTip="How strict “similar” is">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Text="{Binding Description}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="11"
+                                       Margin="8,0,0,0" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <Button Grid.Column="2"
+                    Content="Find similar"
+                    Command="{Binding StartScanCommand}"
+                    Style="{StaticResource ModernPrimaryButtonStyle}"
+                    Margin="12,0,0,0"
+                    MinWidth="120" />
+
+            <Button Grid.Column="3"
+                    Content="Cancel"
+                    Command="{Binding CancelScanCommand}"
+                    Style="{StaticResource ModernSecondaryButtonStyle}"
+                    Margin="8,0,0,0"
+                    MinWidth="90" />
+
+            <TextBlock Grid.Column="4"
+                       Text="{Binding StatusMessage}"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       VerticalAlignment="Center"
+                       Margin="12,0,0,0"
+                       TextTrimming="CharacterEllipsis" />
+        </Grid>
+
+        <!--  Hashing progress; only meaningful while a scan runs.  -->
+        <ProgressBar Grid.Row="2"
+                     Minimum="0"
+                     Maximum="{Binding ProgressTotal}"
+                     Value="{Binding ProgressExamined, Mode=OneWay}"
+                     Height="4"
+                     Margin="0,0,0,10"
+                     IsIndeterminate="{Binding IsScanning}">
+            <ProgressBar.Style>
+                <Style TargetType="ProgressBar">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsScanning}" Value="False">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ProgressBar.Style>
+        </ProgressBar>
+
+        <!--  Review groups.  -->
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Groups}" Margin="0,0,6,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{StaticResource CardBackgroundBrush}"
+                                BorderBrush="{StaticResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="12"
+                                Margin="0,0,0,12">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBlock FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               VerticalAlignment="Center">
+                                        <Run Text="{Binding MemberCount, Mode=OneWay}" />
+                                        <Run Text="similar pictures · largest" />
+                                        <Run Text="{Binding LargestResolutionText, Mode=OneWay}" />
+                                        <Run Text="·" />
+                                        <Run Text="{Binding RedundantText, Mode=OneWay}" />
+                                        <Run Text="beyond the largest copy" />
+                                    </TextBlock>
+                                </StackPanel>
+
+                                <!--  Members of this group; the shared card template lives in App.xaml.  -->
+                                <ItemsControl ItemsSource="{Binding Items}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- net10.0 (not -windows): Core must stay UI-free and independently testable.
+         Referencing Windows-specific APIs from here is a build error by design. -->
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PictureOrganizer.Core.Tests" />
+  </ItemGroup>
+
+</Project>

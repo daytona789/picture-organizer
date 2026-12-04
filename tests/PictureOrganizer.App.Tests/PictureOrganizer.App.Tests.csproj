@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+    <!--
+      Tests exercise view models and services only; no WPF controls are instantiated.
+      If a future test needs WPF types, mark it with [StaFact]-style threading support
+      (see docs/testing.md) instead of relying on implicit thread affinity.
+    -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PictureOrganizer.App\PictureOrganizer.App.csproj" />
+  </ItemGroup>
+
+</Project>
