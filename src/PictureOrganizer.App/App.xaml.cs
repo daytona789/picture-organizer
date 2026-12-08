@@ -230,7 +230,9 @@ public partial class App : Application
         services.AddSingleton<IAlbumSuggestionService, AlbumSuggestionService>();
         services.AddSingleton<IMetadataReader, ExifMetadataReader>();
         services.AddSingleton<IGooglePhotosSidecarReader, GooglePhotosSidecarReader>();
-        services.AddSingleton<IThumbnailGenerator, MagickThumbnailGenerator>();
+        // Factory registration: the optional video-thumbnail constructor parameter is for
+        // tests only; letting DI resolve it would create a circular dependency.
+        services.AddSingleton<IThumbnailGenerator>(_ => new MagickThumbnailGenerator());
         services.AddSingleton<IMediaProcessingService, MediaProcessingService>();
         services.AddSingleton<ILibraryScanner, FileSystemLibraryScanner>();
         services.AddSingleton<IScanJobService, ScanJobService>();
