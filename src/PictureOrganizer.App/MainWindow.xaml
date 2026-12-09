@@ -123,7 +123,7 @@
         <views:VideoPlayerModal Grid.Column="0"
                                 Grid.ColumnSpan="2"
                                 DataContext="{Binding VideoPlayer}"
-                                Visibility="{Binding VideoPlayer.IsOpen, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"
                                 Panel.ZIndex="1000" />
     </Grid>
 

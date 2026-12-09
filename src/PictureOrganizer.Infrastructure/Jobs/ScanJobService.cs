@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using PictureOrganizer.Core.Abstractions;
@@ -38,6 +39,9 @@ public sealed partial class ScanJobService(
     private bool _started;
     private readonly HashSet<long> _pausedJobIds = [];
     private TaskCompletionSource? _pauseTcs;
+
+    /// <summary>Minimum spacing between throughput log lines for a running job.</summary>
+    internal const int ThroughputLogIntervalSeconds = 30;
 
     public event EventHandler<BackgroundJob>? JobUpdated;
 
@@ -381,12 +385,39 @@ public sealed partial class ScanJobService(
             _runningJobCancellation = linked;
         }
 
+        // Speed monitoring: elapsed time plus a throttled throughput line so long-running jobs
+        // leave a measurable trail in logs/app-*.log. Local state is safe because the queue is
+        // single-consumer; the lock only guards against Progress<T> callback posting.
+        var stopwatch = Stopwatch.StartNew();
+        var throughputGate = new object();
+        var lastThroughputLogUtc = DateTime.UtcNow;
+        var lastProcessed = 0;
+
+        void TrackProgress(ScanProgress report)
+        {
+            lock (throughputGate)
+            {
+                lastProcessed = report.FilesProcessed;
+                var now = DateTime.UtcNow;
+                if ((now - lastThroughputLogUtc).TotalSeconds < ThroughputLogIntervalSeconds)
+                {
+                    return;
+                }
+
+                lastThroughputLogUtc = now;
+                var elapsedSeconds = stopwatch.Elapsed.TotalSeconds;
+                var rate = elapsedSeconds > 0 ? report.FilesProcessed / elapsedSeconds : 0d;
+                LogJobThroughput(logger, jobId, job.Kind, report.FilesProcessed, report.FilesTotal, rate);
+            }
+        }
+
         try
         {
             var progress = new Progress<ScanProgress>(report =>
             {
                 ScanProgressChanged?.Invoke(this, report);
                 _ = PersistProgressAsync(jobId, report);
+                TrackProgress(report);
             });
 
             switch (job.Kind)
@@ -407,10 +438,15 @@ public sealed partial class ScanJobService(
                     await FinishAsync(jobId, BackgroundJobStatus.Failed, null, $"Unknown job kind '{job.Kind}'.");
                     break;
             }
+
+            var totalSeconds = stopwatch.Elapsed.TotalSeconds;
+            var finalRate = totalSeconds > 0 ? lastProcessed / totalSeconds : 0d;
+            LogJobFinished(logger, jobId, job.Kind, totalSeconds, lastProcessed, finalRate);
         }
         catch (OperationCanceledException)
         {
             // User cancel or application shutdown both land here: the job did not complete.
+            LogJobCancelled(logger, jobId, job.Kind, stopwatch.Elapsed.TotalSeconds);
             await FinishAsync(jobId, BackgroundJobStatus.Cancelled, null, null);
         }
         catch (Exception ex)
@@ -586,6 +622,18 @@ public sealed partial class ScanJobService(
     [LoggerMessage(EventId = 4, Level = LogLevel.Warning,
         Message = "Could not persist progress for job {JobId}.")]
     private static partial void LogProgressPersistFailed(ILogger logger, long jobId, Exception exception);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Information,
+        Message = "Job {JobId} ({Kind}) speed: {Processed}/{Total} files at {Rate:F1} files/s.")]
+    private static partial void LogJobThroughput(ILogger logger, long jobId, BackgroundJobKind kind, int processed, int total, double rate);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Information,
+        Message = "Job {JobId} ({Kind}) finished in {Seconds:F1}s ({Processed} files, average {Rate:F1} files/s).")]
+    private static partial void LogJobFinished(ILogger logger, long jobId, BackgroundJobKind kind, double seconds, int processed, double rate);
+
+    [LoggerMessage(EventId = 7, Level = LogLevel.Information,
+        Message = "Job {JobId} ({Kind}) cancelled after {Seconds:F1}s.")]
+    private static partial void LogJobCancelled(ILogger logger, long jobId, BackgroundJobKind kind, double seconds);
 
     public async ValueTask DisposeAsync() => await StopAsync();
 }

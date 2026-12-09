@@ -1,22 +1,28 @@
 # Environment baseline
 
 Verified facts about the development machine. Re-verify before retargeting or scaffolding.
-Last verified: 2026-11-12.
+Last verified: 2026-12-09.
 
 ## .NET SDKs
 
 ```
 dotnet --list-sdks
 9.0.321 [C:\Program Files\dotnet\sdk]
-10.0.404 [C:\Program Files\dotnet\sdk]
+11.0.101 [C:\Program Files\dotnet\sdk]
 ```
+
+**Resolved 2026-12-09:** SDK 10.0.x is no longer installed on this machine (it was replaced by
+11.0.101). `global.json` therefore uses `rollForward: latestMajor`, which lets SDK 11 build the
+`net10.0` / `net10.0-windows` targets. Full restore, format check, Debug/Release builds and all
+tests pass under this configuration.
 
 ## Desktop runtimes
 
 ```
 Microsoft.WindowsDesktop.App 8.0.34
 Microsoft.WindowsDesktop.App 9.0.23
-Microsoft.WindowsDesktop.App 10.0.15
+Microsoft.WindowsDesktop.App 10.0.16
+Microsoft.WindowsDesktop.App 11.0.1
 ```
 
 ## Visual Studio instances (vswhere)
@@ -34,7 +40,8 @@ written under the development data directory).
 ## Target framework decision
 
 - Project targets `net10.0-windows` (.NET 10 LTS, supported until 2028-11-14).
-- `global.json` pins SDK feature band `10.0.4xx` with `rollForward: latestFeature`.
+- `global.json` requests SDK `10.0.400` with `rollForward: latestMajor` (changed 2026-12-09 from
+  `latestFeature` because the 10.0.x feature band is no longer installed; see above).
 - Historical note: the original brief targeted net9.0 for VS 2022 compatibility. Live Microsoft
   policy (verified 2026-08-24) shows .NET 9 STS support ends 2026-11-10, making it unsuitable
   for a new project; see `docs/decisions/0003-vs2026-net10-lts.md`.

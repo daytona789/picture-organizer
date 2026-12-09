@@ -159,4 +159,19 @@ public sealed class VideoPlayerViewModelTests
         vm.CurrentPosition = TimeSpan.FromSeconds(3605);
         Assert.Equal("01:00:05", vm.PositionFormatted);
     }
+
+    [Fact]
+    public void HasError_reflects_ErrorMessage_lifecycle()
+    {
+        var vm = new VideoPlayerViewModel();
+        Assert.False(vm.HasError);
+
+        vm.OnMediaFailed("Codec not found");
+        Assert.True(vm.HasError);
+        Assert.Contains("Codec not found", vm.ErrorMessage);
+
+        vm.CloseVideo();
+        Assert.False(vm.HasError);
+        Assert.Null(vm.ErrorMessage);
+    }
 }

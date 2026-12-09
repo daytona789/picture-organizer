@@ -130,7 +130,7 @@
                         BorderBrush="{StaticResource AccentRedBrush}"
                         BorderThickness="0,1,0,0"
                         Padding="12,8"
-                        Visibility="{Binding ErrorMessage, Converter={StaticResource InverseBoolToVisibilityConverter}, FallbackValue=Collapsed}">
+                        Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="⚠️ " FontSize="13" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding ErrorMessage}"

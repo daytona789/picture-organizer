@@ -50,7 +50,10 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IVideoPlaye
     private double _volume = 0.85;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
     private string? _errorMessage;
+
+    public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
     public string PositionFormatted => FormatTime(CurrentPosition);
 
